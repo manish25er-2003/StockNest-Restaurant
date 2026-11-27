@@ -1,0 +1,23 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isRestaurantAdmin(restaurantId) {
+      return request.auth != null
+        && request.auth.token.get('role', '') == 'ADMIN'
+        && request.auth.token.get('active', true) == true
+        && request.auth.token.get('restaurantId', '') == restaurantId;
+    }
+
+    match /{restaurantId}/menuItems/{itemId}/{fileName} {
+      allow read: if true;
+      allow write: if isRestaurantAdmin(restaurantId)
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

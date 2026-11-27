@@ -1,0 +1,98 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function staffRecordMatchesClaims() {
+      let staffPath = /databases/$(database)/documents/staff/$(request.auth.uid);
+      return exists(staffPath)
+        && get(staffPath).data.get('active', false) == true
+        && get(staffPath).data.get('restaurantId', '') == request.auth.token.get('restaurantId', '')
+        && get(staffPath).data.get('role', '') == request.auth.token.get('role', '');
+    }
+
+    function staff() {
+      return signedIn()
+        && request.auth.token.get('restaurantId', '') is string
+        && request.auth.token.get('restaurantId', '') != ''
+        && request.auth.token.get('role', '') in ['ADMIN', 'KITCHEN', 'RECEPTION', 'WAITER']
+        && request.auth.token.get('active', true) == true
+        && staffRecordMatchesClaims();
+    }
+
+    function hasRole(roles) {
+      return staff() && request.auth.token.get('role', '') in roles;
+    }
+
+    function belongsToRestaurant(data) {
+      return staff() && data.restaurantId == request.auth.token.get('restaurantId', '');
+    }
+
+    function publicMenuRecord(data, visibleField) {
+      return data.get(visibleField, false) == true;
+    }
+
+    match /menuCategories/{categoryId} {
+      allow read: if (belongsToRestaurant(resource.data))
+        || publicMenuRecord(resource.data, 'active');
+      allow write: if false;
+    }
+
+    match /menuItems/{itemId} {
+      allow read: if (belongsToRestaurant(resource.data))
+        || publicMenuRecord(resource.data, 'available');
+      allow write: if false;
+    }
+
+    match /restaurantTables/{tableId} {
+      allow read: if belongsToRestaurant(resource.data);
+      allow write: if false;
+    }
+
+    match /tableQrTokens/{tokenId} {
+      allow read: if belongsToRestaurant(resource.data);
+      allow write: if false;
+    }
+
+    match /orders/{orderId} {
+      allow read: if belongsToRestaurant(resource.data);
+      allow write: if false;
+    }
+
+    match /serviceRequests/{requestId} {
+      allow read: if belongsToRestaurant(resource.data);
+      allow write: if false;
+    }
+
+    match /payments/{paymentId} {
+      allow read: if hasRole(['ADMIN', 'RECEPTION'])
+        && resource.data.restaurantId == request.auth.token.get('restaurantId', '');
+      allow write: if false;
+    }
+
+    match /staff/{staffId} {
+      allow read: if hasRole(['ADMIN'])
+        && resource.data.restaurantId == request.auth.token.get('restaurantId', '');
+      allow write: if false;
+    }
+
+    match /restaurantSettings/{restaurantId} {
+      allow read: if hasRole(['ADMIN'])
+        && restaurantId == request.auth.token.get('restaurantId', '');
+      allow write: if false;
+    }
+
+    match /guestOrderTracking/{trackingToken} {
+      allow get: if resource.data.expiresAt is timestamp
+        && resource.data.expiresAt > request.time;
+      allow list, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
