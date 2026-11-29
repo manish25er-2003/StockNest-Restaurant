@@ -1,6 +1,7 @@
-import { ChefHat, Clock3, ClipboardList, Home, ShoppingBag, Sparkles } from 'lucide-react'
+import { Clock3, ClipboardList, Home, ShoppingBag, Sparkles } from 'lucide-react'
 import { Link, NavLink, Outlet, useLocation, useParams } from 'react-router-dom'
 import { useEffect } from 'react'
+import BrandLogo from '../components/BrandLogo.jsx'
 import { useCartStore } from '../store/useCartStore.js'
 import { useDemoStore } from '../store/useDemoStore.js'
 import { formatPrice } from '../utils/format.js'
@@ -28,11 +29,8 @@ export default function CustomerLayout() {
       <header className="customer-header">
         <div className="customer-header-inner">
           <Link className="brand-lockup" to={`/menu/${activeTableId}`}>
-            <span className="brand-mark"><ChefHat size={20} strokeWidth={2.2} /></span>
-            <span className="brand-copy">
-              <strong>{restaurantName}</strong>
-              <small>Freshly made, with love</small>
-            </span>
+            <BrandLogo className="customer-brand-logo" />
+            <span className="brand-copy"><strong>{restaurantName}</strong></span>
           </Link>
           <div className="table-pill">
             <span className="table-indicator" />

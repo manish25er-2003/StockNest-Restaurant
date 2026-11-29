@@ -1,15 +1,16 @@
 import { BellRing, Check, Clock3, CookingPot, CreditCard, ReceiptText, Utensils } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import PageHeading from '../../components/PageHeading.jsx'
 import StatusBadge from '../../components/StatusBadge.jsx'
 import { useDemoStore } from '../../store/useDemoStore.js'
 import { formatPrice, formatTime } from '../../utils/format.js'
 
-function OrderCard({ order, actionLabel, onAction, secondaryLabel, onSecondary, showPayment = false }) {
+function OrderCard({ order, actionLabel, onAction, secondaryLabel, onSecondary, showPayment = false, showReceipt = false }) {
   return (
     <article className="work-order-card">
       <div className="work-order-top">
-        <div><span className="work-order-number">#{order.orderNumber}</span><span className="table-tag">{order.tableId}</span></div>
+        <div><span className="work-order-number">#{order.orderNumber}</span><span className="table-tag">{order.tableId}</span>{order.customerName && <span className="table-tag">{order.customerName}</span>}</div>
         <StatusBadge status={order.status} />
       </div>
       <div className="work-order-items">
@@ -27,6 +28,7 @@ function OrderCard({ order, actionLabel, onAction, secondaryLabel, onSecondary, 
         <span><Clock3 size={14} /> {formatTime(order.createdAt)} · {formatPrice(order.totalPaise)}</span>
         <div>
           {showPayment && <StatusBadge status={order.paymentStatus} />}
+          {showReceipt && <Link className="button button-outline button-small" to={`/admin/receipts/${order.id}`}><ReceiptText size={14} /> View receipt</Link>}
           {secondaryLabel && <button type="button" className="button button-outline button-small" onClick={onSecondary}>{secondaryLabel}</button>}
           {actionLabel && <button type="button" className="button button-primary button-small" onClick={onAction}>{actionLabel}</button>}
         </div>
@@ -44,13 +46,20 @@ export function OrdersPage() {
   const orders = useDemoStore((state) => state.orders)
   const updateOrderStatus = useDemoStore((state) => state.updateOrderStatus)
   const filtered = orders.filter((order) => filter === 'all' || order.status === filter)
+  const nextStatus = (order) => {
+    if (order.status === 'pending') return order.source === 'qr' ? 'accepted' : 'preparing'
+    if (order.status === 'accepted') return 'preparing'
+    if (order.status === 'preparing') return 'ready'
+    if (order.status === 'ready') return 'completed'
+    return null
+  }
 
   return (
     <div className="workspace-page">
       <PageHeading eyebrow="SERVICE FLOOR" title="Orders" description="Follow every order from the first tap to the last bite." action={
         <label className="filter-select-label">Status
           <select className="select-compact" value={filter} onChange={(event) => setFilter(event.target.value)}>
-            <option value="all">All statuses</option><option value="pending">Pending</option><option value="preparing">Preparing</option><option value="ready">Ready</option><option value="completed">Completed</option>
+            <option value="all">All statuses</option><option value="pending">Pending</option><option value="accepted">Accepted</option><option value="preparing">Preparing</option><option value="ready">Ready to collect</option><option value="completed">Completed</option>
           </select>
         </label>
       } />
@@ -59,8 +68,12 @@ export function OrdersPage() {
         {filtered.map((order) => <OrderCard
           key={order.id}
           order={order}
-          actionLabel={order.status === 'pending' ? 'Accept order' : order.status === 'preparing' ? 'Mark ready' : order.status === 'ready' ? 'Mark collected' : ''}
-          onAction={() => updateOrderStatus(order.id, order.status === 'pending' ? 'preparing' : order.status === 'preparing' ? 'ready' : 'completed')}
+          showReceipt
+          actionLabel={order.status === 'pending' ? order.source === 'qr' ? 'Accept order' : 'Start preparing' : order.status === 'accepted' ? 'Start preparing' : order.status === 'preparing' ? 'Mark ready' : order.status === 'ready' ? 'Mark collected' : ''}
+          onAction={() => {
+            const status = nextStatus(order)
+            if (status) updateOrderStatus(order.id, status)
+          }}
         />)}
       </div> : <EmptyQueue title="No orders match this filter" message="Choose another status to see more orders." />}
     </div>
@@ -70,7 +83,7 @@ export function OrdersPage() {
 export function KitchenPage() {
   const orders = useDemoStore((state) => state.orders)
   const updateOrderStatus = useDemoStore((state) => state.updateOrderStatus)
-  const queue = orders.filter((order) => order.status === 'pending' || order.status === 'preparing')
+  const queue = orders.filter((order) => order.status === 'pending' || order.status === 'accepted' || order.status === 'preparing')
   return (
     <div className="workspace-page">
       <PageHeading eyebrow="BACK OF HOUSE" title="Kitchen workspace" description="A clear view of what is cooking and what comes next." action={<span className="queue-count"><CookingPot size={17} /> {queue.length} in queue</span>} />
@@ -79,8 +92,8 @@ export function KitchenPage() {
         {queue.map((order) => <OrderCard
           key={order.id}
           order={order}
-          actionLabel={order.status === 'pending' ? 'Start preparing' : 'Mark ready'}
-          onAction={() => updateOrderStatus(order.id, order.status === 'pending' ? 'preparing' : 'ready')}
+          actionLabel={order.status === 'pending' ? order.source === 'qr' ? 'Accept order' : 'Start preparing' : order.status === 'accepted' ? 'Start preparing' : 'Mark ready'}
+          onAction={() => updateOrderStatus(order.id, order.status === 'pending' ? order.source === 'qr' ? 'accepted' : 'preparing' : order.status === 'accepted' ? 'preparing' : 'ready')}
         />)}
       </div> : <EmptyQueue title="Kitchen is all caught up" message="New orders will appear here as soon as guests place them." />}
     </div>

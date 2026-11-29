@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { persist } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { categories as seedCategories, menuItems as seedMenuItems } from '../mock-data/menuData.js'
 import {
   initialDashboardStats,
@@ -7,9 +7,22 @@ import {
   initialTables,
   staffMembers as seedStaffMembers,
 } from '../mock-data/orderData.js'
+import { createUniqueTableQrToken, initialTableQrTokens } from '../mock-data/tableOrderingData.js'
+
+export const DEMO_STORE_STORAGE_KEY = 'royal-taste-demo-v1'
+let applyingRemoteDemoState = false
+
+const demoStorage = createJSONStorage(() => ({
+  getItem: (name) => localStorage.getItem(name),
+  setItem: (name, value) => {
+    if (!applyingRemoteDemoState) localStorage.setItem(name, value)
+  },
+  removeItem: (name) => localStorage.removeItem(name),
+}))
 
 const counterByStatus = {
   pending: 'pendingOrders',
+  accepted: 'pendingOrders',
   preparing: 'preparingOrders',
   ready: 'readyOrders',
   completed: 'completedOrders',
@@ -25,7 +38,10 @@ export const useDemoStore = create(
       categories: seedCategories,
       menuItems: seedMenuItems,
       orders: initialOrders,
-      tables: initialTables,
+      tables: initialTables.map((table) => ({
+        ...table,
+        qrToken: initialTableQrTokens[table.id],
+      })),
       serviceRequests: [],
       staff: seedStaffMembers,
       stats: initialDashboardStats,
@@ -42,7 +58,7 @@ export const useDemoStore = create(
       },
       setRole: (role) => set({ role }),
       setLastTableId: (lastTableId) => set({ lastTableId }),
-      addOrder: ({ tableId, lines }) => {
+      addOrder: ({ tableId, lines, customerName = '', source = 'menu' }) => {
         let createdOrder
         set((state) => {
           const totalPaise = lines.reduce(
@@ -55,7 +71,10 @@ export const useDemoStore = create(
           createdOrder = {
             id: `order-${Date.now()}`,
             orderNumber,
+            receiptNumber: `ORD-${orderNumber}`,
             tableId,
+            ...(customerName ? { customerName } : {}),
+            source,
             items: lines.map((line) => ({
               itemId: line.itemId,
               name: line.name,
@@ -182,8 +201,33 @@ export const useDemoStore = create(
           ),
         })),
       addTable: (table) =>
+        set((state) => {
+          const nextNumber = state.tables.reduce((max, entry) => {
+            const number = Number(entry.id.replace(/^T/i, ''))
+            return Number.isFinite(number) ? Math.max(max, number) : max
+          }, 0) + 1
+          const id = table.id || `T${String(nextNumber).padStart(2, '0')}`
+
+          return {
+            tables: [
+              ...state.tables,
+              {
+                ...table,
+                id,
+                qrToken: createUniqueTableQrToken(state.tables),
+              },
+            ],
+          }
+        }),
+      updateTable: (tableId, changes) =>
         set((state) => ({
-          tables: [...state.tables, { ...table, id: table.id || `T${String(state.tables.length + 1).padStart(2, '0')}` }],
+          tables: state.tables.map((table) =>
+            table.id === tableId ? { ...table, ...changes, id: table.id, qrToken: table.qrToken } : table,
+          ),
+        })),
+      deleteTable: (tableId) =>
+        set((state) => ({
+          tables: state.tables.filter((table) => table.id !== tableId),
         })),
       toggleTable: (tableId) =>
         set((state) => ({
@@ -200,8 +244,40 @@ export const useDemoStore = create(
         })),
     }),
     {
-      name: 'royal-taste-demo-v1',
-      version: 1,
+      name: DEMO_STORE_STORAGE_KEY,
+      version: 2,
+      storage: demoStorage,
+      migrate: (persistedState, version) => {
+        if (version >= 2 || !persistedState) return persistedState
+        const tables = persistedState.tables ?? initialTables
+        const usedTokens = new Set()
+        return {
+          ...persistedState,
+          tables: tables.map((table) => {
+            let qrToken = table.qrToken || initialTableQrTokens[table.id]
+            if (!qrToken || usedTokens.has(qrToken)) {
+              qrToken = createUniqueTableQrToken([
+                ...tables,
+                ...Array.from(usedTokens, (token) => ({ qrToken: token })),
+              ])
+            }
+            usedTokens.add(qrToken)
+            return { ...table, qrToken }
+          }),
+        }
+      },
     },
   ),
 )
+
+export function syncDemoStoreFromStorage(serializedState) {
+  const persistedState = JSON.parse(serializedState)
+  if (!persistedState.state) return
+
+  applyingRemoteDemoState = true
+  try {
+    useDemoStore.setState(persistedState.state)
+  } finally {
+    applyingRemoteDemoState = false
+  }
+}

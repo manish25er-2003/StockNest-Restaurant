@@ -6,9 +6,13 @@ import { useCartStore } from '../../store/useCartStore.js'
 import { useDemoStore } from '../../store/useDemoStore.js'
 import { formatPrice } from '../../utils/format.js'
 
-export default function ItemDetailPage() {
-  const { tableId = 'T05', itemId } = useParams()
+export default function ItemDetailPage({ tableIdOverride, tableToken }) {
+  const params = useParams()
+  const tableId = tableIdOverride ?? params.tableId ?? 'T05'
+  const itemId = params.itemId
   const navigate = useNavigate()
+  const menuPath = tableToken ? `/table/${tableToken}` : `/menu/${tableId}`
+  const checkoutPath = tableToken ? `/table/${tableToken}/checkout` : '/cart'
   const item = useDemoStore((state) => state.menuItems.find((entry) => entry.id === itemId))
   const addItem = useCartStore((state) => state.addItem)
   const [quantity, setQuantity] = useState(1)
@@ -20,7 +24,7 @@ export default function ItemDetailPage() {
     return (
       <div className="customer-empty-page">
         <h1>We could not find that dish</h1>
-        <Link className="button button-primary" to={`/menu/${tableId}`}>Back to menu</Link>
+        <Link className="button button-primary" to={menuPath}>Back to menu</Link>
       </div>
     )
   }
@@ -45,12 +49,12 @@ export default function ItemDetailPage() {
       quantity,
       instructions: instructions.trim(),
     })
-    navigate('/cart')
+    navigate(checkoutPath)
   }
 
   return (
     <div className="customer-page item-detail-page">
-      <Link to={`/menu/${tableId}`} className="back-link"><ArrowLeft size={17} /> Back to menu</Link>
+      <Link to={menuPath} className="back-link"><ArrowLeft size={17} /> Back to menu</Link>
       <div className="item-detail-card">
         <div className="item-detail-photo">
           <FoodImage item={item} />

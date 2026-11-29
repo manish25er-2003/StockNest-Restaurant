@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import AdminLayout from '../layouts/AdminLayout.jsx'
 import CustomerLayout from '../layouts/CustomerLayout.jsx'
+import TableOrderingLayout from '../layouts/TableOrderingLayout.jsx'
 
 const LoginPage = lazy(() => import('../admin/pages/LoginPage.jsx'))
 const DashboardPage = lazy(() => import('../admin/pages/DashboardPage.jsx'))
@@ -26,6 +27,12 @@ const CartPage = lazy(() => import('../customer/pages/CartPage.jsx'))
 const OrderPage = lazy(() => import('../customer/pages/OrderPage.jsx'))
 const OrderHistoryPage = lazy(() => import('../customer/pages/OrderHistoryPage.jsx'))
 const ServiceRequestsPage = lazy(() => import('../customer/pages/ServiceRequestsPage.jsx'))
+const TableOrderPage = lazy(() => import('../customer/pages/TableOrderPage.jsx'))
+const TableCheckoutPage = lazy(() => import('../customer/pages/TableCheckoutPage.jsx'))
+const TableTrackingPage = lazy(() => import('../customer/pages/TableTrackingPage.jsx'))
+const TableItemDetailPage = lazy(() => import('../customer/pages/TableItemDetailPage.jsx'))
+const TableOrdersPage = lazy(() => import('../admin/pages/TableOrdersPage.jsx'))
+const ReceiptPage = lazy(() => import('../pages/ReceiptPage.jsx'))
 
 export default function AppRoutes() {
   return (
@@ -40,11 +47,20 @@ export default function AppRoutes() {
           <Route path="/order-history" element={<OrderHistoryPage />} />
           <Route path="/service-requests" element={<ServiceRequestsPage />} />
         </Route>
+        <Route path="/table/:tableToken" element={<TableOrderingLayout />}>
+          <Route index element={<TableOrderPage />} />
+          <Route path="item/:itemId" element={<TableItemDetailPage />} />
+          <Route path="checkout" element={<TableCheckoutPage />} />
+          <Route path="track/:orderId" element={<TableTrackingPage />} />
+          <Route path="receipt/:orderId" element={<ReceiptPage />} />
+        </Route>
         <Route path="/admin/login" element={<LoginPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<Navigate to="/admin/dashboard" replace />} />
           <Route path="dashboard" element={<DashboardPage />} />
           <Route path="orders" element={<OrdersPage />} />
+          <Route path="table-orders" element={<TableOrdersPage />} />
+          <Route path="receipts/:orderId" element={<ReceiptPage />} />
           <Route path="menu" element={<MenuOverviewPage />} />
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="food-items" element={<FoodItemsPage />} />

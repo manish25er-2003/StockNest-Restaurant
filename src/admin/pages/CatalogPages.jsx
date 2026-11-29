@@ -1,4 +1,4 @@
-import { ArrowRight, Check, Plus, Printer, QrCode, ToggleLeft, ToggleRight, Utensils } from 'lucide-react'
+import { ArrowRight, Check, Download, Edit3, Plus, Printer, QrCode, Save, ToggleLeft, ToggleRight, Trash2, Utensils, X } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -191,20 +191,51 @@ export function VariantsPage() {
 export function TablesPage() {
   const tables = useDemoStore((state) => state.tables)
   const addTable = useDemoStore((state) => state.addTable)
+  const updateTable = useDemoStore((state) => state.updateTable)
+  const deleteTable = useDemoStore((state) => state.deleteTable)
   const toggleTable = useDemoStore((state) => state.toggleTable)
   const [capacity, setCapacity] = useState('4')
   const [notice, setNotice] = useState('')
+  const [editingId, setEditingId] = useState('')
+  const [draft, setDraft] = useState({ name: '', capacity: '4' })
 
   const submit = (event) => {
     event.preventDefault()
-    const id = `T${String(tables.length + 1).padStart(2, '0')}`
+    const nextNumber = tables.reduce((max, table) => {
+      const number = Number(table.id.replace(/^T/i, ''))
+      return Number.isFinite(number) ? Math.max(max, number) : max
+    }, 0) + 1
+    const id = `T${String(nextNumber).padStart(2, '0')}`
     addTable({ id, name: `Table ${id.slice(1)}`, capacity: Number(capacity), active: true })
     setNotice(`${id} is ready to set up.`)
   }
 
+  const saveTable = (event) => {
+    event.preventDefault()
+    const name = draft.name.trim()
+    const capacityValue = Number(draft.capacity)
+    if (!name || !Number.isInteger(capacityValue) || capacityValue < 1) return
+    updateTable(editingId, { name, capacity: capacityValue })
+    setEditingId('')
+    setNotice(`${name} details updated.`)
+  }
+
+  const startEditing = (table) => {
+    setEditingId(table.id)
+    setDraft({ name: table.name, capacity: String(table.capacity) })
+    setNotice('')
+  }
+
+  const removeTable = (table) => {
+    if (!window.confirm(`Delete ${table.name}? Its QR link will stop working.`)) return
+    deleteTable(table.id)
+    if (editingId === table.id) setEditingId('')
+    setNotice(`${table.name} deleted.`)
+  }
+
   return (
     <div className="workspace-page">
-      <PageHeading eyebrow="FLOOR PLAN" title="Tables" description="Manage your dining tables and their ordering status." action={<Link className="button button-outline" to="/admin/qr-codes"><QrCode size={16} /> View QR codes</Link>} />
+      <PageHeading eyebrow="TABLE MANAGEMENT" title="Tables" description="Create tables, update seating details, and manage the QR links guests use to order." action={<Link className="button button-outline" to="/admin/qr-codes"><QrCode size={16} /> View QR codes</Link>} />
       <form className="inline-create-form admin-panel table-create-form" onSubmit={submit}>
         <div><strong>Add a table</strong><small>New tables receive a unique QR menu link.</small></div>
         <label><span>Seats</span><select value={capacity} onChange={(event) => setCapacity(event.target.value)}><option value="2">2 seats</option><option value="4">4 seats</option><option value="6">6 seats</option><option value="8">8 seats</option></select></label>
@@ -214,8 +245,28 @@ export function TablesPage() {
       <div className="table-management-grid">
         {tables.map((table) => <article className={`table-management-card${table.active ? '' : ' is-inactive'}`} key={table.id}>
           <div className="table-card-top"><span className="table-seat-icon">⌑</span><span className={`table-state${table.active ? ' state-active' : ''}`}><i />{table.active ? 'Active' : 'Inactive'}</span></div>
-          <h2>{table.name}</h2><p>Table ID · {table.id}</p><small>Seats up to {table.capacity}</small>
-          <div className="table-card-actions"><Link to="/admin/qr-codes">QR code <ArrowRight size={14} /></Link><button type="button" className="text-button" onClick={() => toggleTable(table.id)}>{table.active ? 'Pause' : 'Activate'}</button></div>
+          {editingId === table.id ? (
+            <form className="table-edit-form" onSubmit={saveTable}>
+              <label><span>Table name</span><input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} maxLength={40} required /></label>
+              <label><span>Seats</span><select value={draft.capacity} onChange={(event) => setDraft({ ...draft, capacity: event.target.value })}>{[2, 4, 6, 8, 10, 12].map((seats) => <option value={seats} key={seats}>{seats} seats</option>)}</select></label>
+              <div className="table-edit-actions">
+                <button type="submit" className="button button-primary button-small"><Save size={14} /> Save</button>
+                <button type="button" className="button button-outline button-small" onClick={() => setEditingId('')}><X size={14} /> Cancel</button>
+              </div>
+            </form>
+          ) : (
+            <>
+              <h2>{table.name}</h2><p>Table ID · {table.id}</p><small>Seats up to {table.capacity}</small>
+              <div className="table-card-actions">
+                <Link to="/admin/qr-codes">QR code <ArrowRight size={14} /></Link>
+                <button type="button" className="text-button" onClick={() => startEditing(table)}><Edit3 size={14} /> Edit</button>
+              </div>
+              <div className="table-card-actions table-card-secondary-actions">
+                <button type="button" className="text-button" onClick={() => toggleTable(table.id)}>{table.active ? 'Pause ordering' : 'Activate ordering'}</button>
+                <button type="button" className="text-button text-danger" onClick={() => removeTable(table)}><Trash2 size={14} /> Delete</button>
+              </div>
+            </>
+          )}
         </article>)}
       </div>
     </div>
@@ -232,11 +283,11 @@ export function QRCodesPage() {
     const generateCodes = async () => {
       try {
         const entries = await Promise.all(tables.map(async (table) => {
-          const menuUrl = `${window.location.origin}/menu/${table.id}`
+          const menuUrl = `${window.location.origin}/table/${table.qrToken}`
           const dataUrl = await QRCode.toDataURL(menuUrl, {
             width: 220,
             margin: 1,
-            color: { dark: '#075B46', light: '#FFFFFF' },
+            color: { dark: '#073F33', light: '#FFFFFF' },
           })
           return [table.id, { dataUrl, menuUrl }]
         }))
@@ -255,7 +306,7 @@ export function QRCodesPage() {
   return (
     <div className="workspace-page">
       <PageHeading eyebrow="SCAN TO ORDER" title="Table QR codes" description="Each code opens the customer menu for its table on this same app." action={<button className="button button-outline print-button" type="button" onClick={() => window.print()}><Printer size={16} /> Print codes</button>} />
-      <div className="qr-info-banner"><QrCode size={19} /><p><strong>One app, one smooth journey.</strong> Scan a code to open <code>/menu/TABLE-ID</code>. Orders are shared with the admin workspace on this device.</p></div>
+      <div className="qr-info-banner"><QrCode size={19} /><p><strong>One unique QR link per table.</strong> Guests scan the code to open the menu for that table. QR table orders appear in Table orders in this admin workspace.</p></div>
       {error && <p className="form-feedback form-error">{error}</p>}
       <div className="qr-code-grid">
         {tables.map((table) => (
@@ -263,11 +314,17 @@ export function QRCodesPage() {
             <div className="qr-code-image">
               {codes[table.id] ? <img src={codes[table.id].dataUrl} alt={`QR code for ${table.name}`} /> : <span className="qr-code-loading">Preparing QR…</span>}
             </div>
-            <p className="eyebrow">ROYAL TASTE · TABLE {table.id}</p>
+            <p className="eyebrow">STOCKNEST RESTAURANT · TABLE {table.id}</p>
             <h2>{table.name}</h2>
             <p>Scan to browse and order</p>
-            <Link to={`/menu/${table.id}`} className="qr-menu-link">Open menu <ArrowRight size={14} /></Link>
-            {codes[table.id] && <a className="qr-url" href={codes[table.id].menuUrl}>{new URL(codes[table.id].menuUrl).host}/menu/{table.id}</a>}
+            <Link to={`/table/${table.qrToken}`} className="qr-menu-link">Preview ordering <ArrowRight size={14} /></Link>
+            {codes[table.id] && (
+              <div className="qr-card-actions">
+                <a className="button button-outline button-small" href={codes[table.id].dataUrl} download={`stocknest-${table.id}-qr.png`}><Download size={14} /> Download</a>
+                <button className="button button-outline button-small" type="button" onClick={() => window.print()}><Printer size={14} /> Print</button>
+              </div>
+            )}
+            {codes[table.id] && <a className="qr-url" href={codes[table.id].menuUrl}>{new URL(codes[table.id].menuUrl).host}/table/…{table.qrToken.slice(-6)}</a>}
           </article>
         ))}
       </div>

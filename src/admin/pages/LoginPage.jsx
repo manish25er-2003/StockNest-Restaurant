@@ -1,6 +1,7 @@
-import { ChefHat, KeyRound, Sparkles } from 'lucide-react'
+import { KeyRound, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import BrandLogo from '../../components/BrandLogo.jsx'
 import { useDemoStore } from '../../store/useDemoStore.js'
 
 export default function LoginPage() {
@@ -17,7 +18,7 @@ export default function LoginPage() {
   return (
     <main className="login-page">
       <div className="login-showcase">
-        <div className="login-brand"><span className="admin-brand-mark"><ChefHat size={21} /></span><span><strong>ROYAL TASTE</strong><small>Restaurant suite</small></span></div>
+        <div className="login-brand"><BrandLogo className="login-brand-logo" /><span><strong>STOCKNEST</strong><small>Restaurant suite</small></span></div>
         <div className="login-showcase-copy">
           <span className="hero-kicker"><Sparkles size={14} /> YOUR RESTAURANT, IN HARMONY</span>
           <h1>Good service begins behind the scenes.</h1>
@@ -26,7 +27,7 @@ export default function LoginPage() {
         <div className="login-showcase-note"><span>“</span><p>A beautiful meal is a team effort.</p></div>
       </div>
       <section className="login-form-panel">
-        <div className="login-mobile-brand"><ChefHat size={19} /> Royal Taste</div>
+        <div className="login-mobile-brand"><BrandLogo className="login-mobile-logo" /><span>StockNest Restaurant</span></div>
         <div className="login-form-card">
           <span className="login-form-icon"><KeyRound size={20} /></span>
           <p className="eyebrow">WELCOME BACK</p>

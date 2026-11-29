@@ -4,6 +4,7 @@ import {
   ChefHat,
   ChevronDown,
   ClipboardList,
+  ClipboardCheck,
   CookingPot,
   CreditCard,
   Grid2X2,
@@ -19,12 +20,14 @@ import {
 } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import BrandLogo from '../components/BrandLogo.jsx'
 import { useDemoStore } from '../store/useDemoStore.js'
 
 const navigation = [
   { section: 'Workspace' },
   { to: '/admin/dashboard', label: 'Overview', icon: LayoutDashboard, roles: ['Admin', 'Kitchen', 'Reception', 'Waiter'] },
   { to: '/admin/orders', label: 'Orders', icon: ClipboardList, roles: ['Admin', 'Kitchen', 'Reception', 'Waiter'] },
+  { to: '/admin/table-orders', label: 'Table orders', icon: ClipboardCheck, roles: ['Admin'] },
   { to: '/admin/kitchen', label: 'Kitchen', icon: CookingPot, roles: ['Admin', 'Kitchen'] },
   { to: '/admin/reception', label: 'Reception', icon: Grid2X2, roles: ['Admin', 'Reception'] },
   { to: '/admin/waiter', label: 'Waiter requests', icon: Bell, roles: ['Admin', 'Waiter'] },
@@ -71,6 +74,7 @@ export default function AdminLayout() {
   const location = useLocation()
   const openRequests = requests.filter((request) => request.status === 'open').length
   const pendingOrders = orders.filter((order) => order.status === 'pending').length
+  const pendingTableOrders = orders.filter((order) => order.source === 'qr' && order.status === 'pending').length
   const notifications = openRequests + pendingOrders
   const activeAccess = roleAccess[role] ?? roleAccess.Admin
   const permitted = activeAccess.some((path) => location.pathname === path || location.pathname.startsWith(`${path}/`))
@@ -88,8 +92,8 @@ export default function AdminLayout() {
       {drawerOpen && <button className="admin-drawer-scrim" aria-label="Close navigation" onClick={closeDrawer} />}
       <aside className={`admin-sidebar${drawerOpen ? ' is-open' : ''}`}>
         <Link className="admin-brand" to="/admin/dashboard" onClick={closeDrawer}>
-          <span className="admin-brand-mark"><ChefHat size={20} /></span>
-          <span><strong>ROYAL TASTE</strong><small>Restaurant suite</small></span>
+          <BrandLogo className="admin-brand-logo" />
+          <span><strong>STOCKNEST</strong><small>Restaurant suite</small></span>
           <button type="button" className="sidebar-close" aria-label="Close navigation" onClick={(event) => { event.preventDefault(); closeDrawer() }}><X size={18} /></button>
         </Link>
         <div className="sidebar-location"><span className="location-dot" /><span><strong>Downtown branch</strong><small>Service is online</small></span></div>
@@ -106,6 +110,7 @@ export default function AdminLayout() {
               <entry.icon size={17} strokeWidth={1.9} />
               <span>{entry.label}</span>
               {entry.to === '/admin/waiter' && openRequests > 0 && <span className="nav-count">{openRequests}</span>}
+              {entry.to === '/admin/table-orders' && pendingTableOrders > 0 && <span className="nav-count">{pendingTableOrders}</span>}
             </NavLink>
           ))}
         </nav>
@@ -154,7 +159,7 @@ export default function AdminLayout() {
         </header>
         <main className="admin-content">
           {permitted ? <Outlet /> : <AccessDenied />}
-          <footer className="admin-footer"><span>Royal Taste · Demo workspace</span><span>Changes are saved on this device</span></footer>
+          <footer className="admin-footer"><span>StockNest Restaurant · Demo workspace</span><span>Changes are saved on this device</span></footer>
         </main>
       </div>
     </div>

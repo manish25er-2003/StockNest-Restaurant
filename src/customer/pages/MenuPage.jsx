@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, Search, Sparkles } from 'lucide-react'
+import { ArrowRight, Search, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import FoodImage from '../../components/FoodImage.jsx'
@@ -7,16 +7,20 @@ import { useCartStore } from '../../store/useCartStore.js'
 import { useDemoStore } from '../../store/useDemoStore.js'
 import { formatPrice } from '../../utils/format.js'
 
-function FoodCard({ item, tableId, onAdd }) {
+function FoodCard({ item, tableId, tableToken, onAdd }) {
+  const itemPath = tableToken
+    ? `/table/${tableToken}/item/${item.id}`
+    : `/menu/${tableId}/item/${item.id}`
+
   return (
     <article className="food-card">
-      <Link className="food-card-image-link" to={`/menu/${tableId}/item/${item.id}`}>
+      <Link className="food-card-image-link" to={itemPath}>
         <FoodImage item={item} />
         {item.featured && <span className="food-card-ribbon"><Sparkles size={12} /> Guest favourite</span>}
         <span className={`veg-indicator${item.vegetarian ? '' : ' is-non-veg'}`} aria-label={item.vegetarian ? 'Vegetarian' : 'Non-vegetarian'} />
       </Link>
       <div className="food-card-content">
-        <Link className="food-card-name" to={`/menu/${tableId}/item/${item.id}`}>{item.name}</Link>
+        <Link className="food-card-name" to={itemPath}>{item.name}</Link>
         <p>{item.description}</p>
         <div className="food-card-footer">
           <strong>{formatPrice(item.pricePaise)}</strong>
@@ -29,10 +33,10 @@ function FoodCard({ item, tableId, onAdd }) {
   )
 }
 
-export default function MenuPage() {
-  const { tableId = 'T05' } = useParams()
+export default function MenuPage({ tableIdOverride, tableToken }) {
+  const params = useParams()
+  const tableId = tableIdOverride ?? params.tableId ?? 'T05'
   const menuItems = useDemoStore((state) => state.menuItems)
-  const restaurantName = useDemoStore((state) => state.restaurantName)
   const addToCart = useCartStore((state) => state.addItem)
   const [activeCategory, setActiveCategory] = useState('all')
   const [search, setSearch] = useState('')
@@ -47,21 +51,6 @@ export default function MenuPage() {
 
   return (
     <div className="customer-page">
-      <section className="customer-hero">
-        <div className="customer-hero-copy">
-          <span className="hero-kicker"><Sparkles size={14} /> GOOD FOOD, GOOD MOOD</span>
-          <h1>Welcome to <em>{restaurantName}</em></h1>
-          <p>Discover something delicious, made fresh just for you.</p>
-          <div className="hero-table-note"><BadgeCheck size={16} /> Dining at <strong>Table {tableId}</strong></div>
-        </div>
-        <div className="hero-decoration" aria-hidden="true">
-          <span className="hero-decoration-ring" />
-          <span className="hero-decoration-plate">🍽️</span>
-          <span className="hero-decoration-spark">✦</span>
-        </div>
-        <div className="hero-gold-label">Made fresh<br /><strong>with love</strong></div>
-      </section>
-
       <div className="menu-topline">
         <div>
           <p className="eyebrow">A TASTE OF SOMETHING LOVELY</p>
@@ -114,7 +103,7 @@ export default function MenuPage() {
           </div>
           <div className="food-grid">
             {featuredItems.map((item) => (
-              <FoodCard key={item.id} item={item} tableId={tableId} onAdd={addToCart} />
+              <FoodCard key={item.id} item={item} tableId={tableId} tableToken={tableToken} onAdd={addToCart} />
             ))}
           </div>
         </section>
@@ -131,7 +120,7 @@ export default function MenuPage() {
         {filteredItems.length ? (
           <div className="food-grid">
             {filteredItems.map((item) => (
-              <FoodCard key={item.id} item={item} tableId={tableId} onAdd={addToCart} />
+              <FoodCard key={item.id} item={item} tableId={tableId} tableToken={tableToken} onAdd={addToCart} />
             ))}
           </div>
         ) : (
